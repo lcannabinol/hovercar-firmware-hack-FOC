@@ -234,7 +234,7 @@ P rtP_Left = {
   /* Variable: id_fieldWeakMax
    * Referenced by: '<S42>/id_fieldWeakMax'
    */
-  4000,
+  4750,
 
   /* Variable: n_commAcvLo
    * Referenced by: '<S13>/n_commDeacv'
