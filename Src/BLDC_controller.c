@@ -2128,23 +2128,17 @@ void BLDC_controller_step(RT_MODEL *const rtM)
         rtP->r_fieldWeakLo) << 15) / (int16_T)(rtP->r_fieldWeakHi -
         rtP->r_fieldWeakLo));
 
-      /* Piecewise FW authority for the 10x2.50 wheel.
-       * Motor speed is Q4 rpm. Target points:
-       * 20 km/h: 0%; 25: 1/3; 30: 1/2; 35: 3/4; 40: 100%.
-       * Interpolation is continuous at every breakpoint.
+      /* Linear FW authority for the 10x2.50 wheel.
+       * Motor speed is Q4 rpm: 0% at 418 rpm, 100% at 835 rpm.
+       * Starting from zero at the lower threshold avoids a step in id.
        */
       if (Abs5 <= (418 << 4)) {
         rtb_Divide1_f = 0;
-      } else if (Abs5 < (522 << 4)) {
-        rtb_Divide1_f = (uint16_T)(((int32_T)(Abs5 - (418 << 4)) * 10922) / (104 << 4));
-      } else if (Abs5 < (626 << 4)) {
-        rtb_Divide1_f = (uint16_T)(10922 + (((int32_T)(Abs5 - (522 << 4)) * 5462) / (104 << 4)));
-      } else if (Abs5 < (731 << 4)) {
-        rtb_Divide1_f = (uint16_T)(16384 + (((int32_T)(Abs5 - (626 << 4)) * 8192) / (105 << 4)));
-      } else if (Abs5 < (835 << 4)) {
-        rtb_Divide1_f = (uint16_T)(24576 + (((int32_T)(Abs5 - (731 << 4)) * 8191) / (104 << 4)));
-      } else {
+      } else if (Abs5 >= (835 << 4)) {
         rtb_Divide1_f = 32767;
+      } else {
+        rtb_Divide1_f = (uint16_T)(((int32_T)(Abs5 - (418 << 4)) * 32767) /
+          ((int32_T)(835 - 418) << 4));
       }
 
       /* Switch: '<S42>/Switch1' incorporates:
