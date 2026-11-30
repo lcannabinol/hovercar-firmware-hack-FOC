@@ -30,6 +30,9 @@
 #include "BLDC_controller.h"      /* BLDC's header file */
 #include "rtwtypes.h"
 #include "comms.h"
+#include "eeprom.h"
+
+extern uint16_t VirtAddVarTab[NB_OF_VAR];
 
 #if defined(DEBUG_I2C_LCD) || defined(SUPPORT_LCD)
 #include "hd44780.h"
@@ -227,35 +230,65 @@ int main(void) {
   int16_t board_temp_adcFilt  = adc_buffer.temp;
 
   #ifdef MULTI_MODE_DRIVE
-    // Startup selector: brake released = scooter M1; brake pressed + throttle released = M2;
-    // brake pressed + throttle pressed = M3.
+    // EEPROM variable 19 stores the next default mode (1 or 2).
+    // A selected M3 is intentionally remembered as M2 for the next startup.
+    uint16_t rememberedMode = 2;
+    HAL_FLASH_Unlock();
+    EE_ReadVariable(VirtAddVarTab[19], &rememberedMode);
+    HAL_FLASH_Lock();
+    if (rememberedMode != 1 && rememberedMode != 2) rememberedMode = 2;
+
+    // brake + throttle = M3; brake only = M2; throttle only = M1;
+    // neither held = restore the last mode (M3 restores as M2).
     uint8_t brakeAtStartup = (HAL_GPIO_ReadPin(TRIKE_BRAKE_PORT, TRIKE_BRAKE_PIN) == GPIO_PIN_RESET);
     uint8_t throttleAtStartup = (adc_buffer.l_rx2 > input2[0].min + 50);
+    uint8_t modeWasSelected = brakeAtStartup || throttleAtStartup;
+    uint16_t modeToRemember = rememberedMode;
 
     if (brakeAtStartup && throttleAtStartup) {
       drive_mode = 2;
+      modeToRemember = 2;
+    } else if (brakeAtStartup) {
+      drive_mode = 1;
+      modeToRemember = 2;
+    } else if (throttleAtStartup) {
+      drive_mode = 0;
+      modeToRemember = 1;
+    } else {
+      drive_mode = (uint8_t)(rememberedMode - 1);
+    }
+
+    if (modeWasSelected && modeToRemember != rememberedMode) {
+      HAL_FLASH_Unlock();
+      EE_WriteVariable(VirtAddVarTab[19], modeToRemember);
+      HAL_FLASH_Lock();
+    }
+
+    if (drive_mode == 2) {
       max_speed = MULTI_MODE_DRIVE_M3_MAX;
       rate = MULTI_MODE_DRIVE_M3_RATE;
       rtP_Left.n_max = rtP_Right.n_max = MULTI_MODE_M3_N_MOT_MAX << 4;
       rtP_Left.i_max = rtP_Right.i_max = (MULTI_MODE_M3_I_MOT_MAX * A2BIT_CONV) << 4;
       rtP_Left.b_fieldWeakEna = rtP_Right.b_fieldWeakEna = 1;
-    } else if (brakeAtStartup) {
-      drive_mode = 1;
+      // FW authority: starts at 700 rpm, reaches full authority at 900 rpm.
+      rtP_Left.n_fieldWeakAuthLo = rtP_Right.n_fieldWeakAuthLo = 700 << 4;
+      rtP_Left.n_fieldWeakAuthHi = rtP_Right.n_fieldWeakAuthHi = 900 << 4;
+    } else if (drive_mode == 1) {
       max_speed = MULTI_MODE_DRIVE_M2_MAX;
       rate = MULTI_MODE_DRIVE_M2_RATE;
       rtP_Left.n_max = rtP_Right.n_max = MULTI_MODE_M2_N_MOT_MAX << 4;
       rtP_Left.i_max = rtP_Right.i_max = (MULTI_MODE_M2_I_MOT_MAX * A2BIT_CONV) << 4;
       rtP_Left.b_fieldWeakEna = rtP_Right.b_fieldWeakEna = 0;
     } else {
-      drive_mode = 0;
       max_speed = MULTI_MODE_DRIVE_M1_MAX;
       rate = MULTI_MODE_DRIVE_M1_RATE;
       rtP_Left.n_max = rtP_Right.n_max = MULTI_MODE_M1_N_MOT_MAX << 4;
       rtP_Left.i_max = rtP_Right.i_max = (MULTI_MODE_M1_I_MOT_MAX * A2BIT_CONV) << 4;
       rtP_Left.b_fieldWeakEna = rtP_Right.b_fieldWeakEna = 0;
     }
-    Input_Lim_Init(); // Recalculate input limits after the selected Field Weakening state.
-    printf("Scooter mode M%i selected: max_speed:%i acc_rate:%i\r\n", drive_mode + 1, max_speed, rate);
+    Input_Lim_Init();
+    printf("Scooter mode M%i selected: max_speed:%i acc_rate:%i; remembered:%i\\r\\n",
+           drive_mode + 1, max_speed, rate, modeToRemember);
   #endif
 
   // Loop until button is released
