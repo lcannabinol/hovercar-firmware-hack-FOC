@@ -542,10 +542,10 @@
   #define MULTI_MODE_DRIVE                  // This option enables the selection of 3 driving modes at start-up using combinations of Brake and Throttle pedals (see below)
   #ifdef MULTI_MODE_DRIVE
       // Scooter M1 = stock HOVERCAR M2.
-      #define MULTI_MODE_DRIVE_M1_MAX   500
+      #define MULTI_MODE_DRIVE_M1_MAX   700
       #define MULTI_MODE_DRIVE_M1_RATE  300
       #define MULTI_MODE_M1_I_MOT_MAX   8
-      #define MULTI_MODE_M1_N_MOT_MAX   80
+      #define MULTI_MODE_M1_N_MOT_MAX   300
 
       // Scooter M2 = stock HOVERCAR M3, Field Weakening disabled.
       #define MULTI_MODE_DRIVE_M2_MAX   1000
