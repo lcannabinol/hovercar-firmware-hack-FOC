@@ -1,0 +1,49 @@
+name: Build and publish trike firmware
+
+on:
+  pull_request:
+    branches: ['*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+          persist-credentials: true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install PlatformIO
+        run: |
+          python -m pip install --upgrade pip
+          pip install platformio
+
+      - name: Build HOVERCAR firmware
+        run: pio run -e VARIANT_HOVERCAR
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoverboard-trike-firmware
+          path: .pio/build/VARIANT_HOVERCAR/firmware.bin
+          retention-days: 30
+
+      - name: Commit firmware binary to trike branch
+        if: github.event_name == 'pull_request' && github.head_ref == 'trike-adaptation' && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          mkdir -p release
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          cp .pio/build/VARIANT_HOVERCAR/firmware.bin "release/hoverboard-trike-adaptation-$SHORT_SHA.bin"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "release/hoverboard-trike-adaptation-$SHORT_SHA.bin"
+          git commit -m "build: add compiled trike firmware [skip ci]"
+          git push origin "HEAD:$GITHUB_HEAD_REF"
