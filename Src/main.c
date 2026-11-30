@@ -287,7 +287,7 @@ int main(void) {
       rtP_Left.b_fieldWeakEna = rtP_Right.b_fieldWeakEna = 0;
     }
     Input_Lim_Init();
-    printf("Scooter mode M%i selected: max_speed:%i acc_rate:%i; remembered:%i\\r\\n",
+    printf("Scooter mode M%i selected: max_speed:%i acc_rate:%i; remembered:%i\r\n",
            drive_mode + 1, max_speed, rate, modeToRemember);
   #endif
 
