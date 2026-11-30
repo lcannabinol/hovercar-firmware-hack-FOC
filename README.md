@@ -11,6 +11,8 @@ This repository implements Field Oriented Control (FOC) for stock hoverboards. C
 Table of Contents
 =======================
 
+* **Русская шпаргалка по управлению трициклом:** [режимы, нажатия и индикация](docs/УПРАВЛЕНИЕ_ТРИЦИКЛ_RU.md)
+
 * **Wiki:** please check the wiki pages for [Getting Started](https://github.com/EFeru/hoverboard-firmware-hack-FOC/wiki#getting-started) and for [Troubleshooting](https://github.com/EFeru/hoverboard-firmware-hack-FOC/wiki#troubleshooting)
 * [Hardware](#hardware)
 * [FOC Firmware](#foc-firmware)
