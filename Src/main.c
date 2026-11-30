@@ -301,7 +301,7 @@ int main(void) {
 
       #ifdef VARIANT_HOVERCAR
       if (inIdx == CONTROL_ADC && brakePressed) {
-        input2[inIdx].cmd = (int16_t)((input2[inIdx].cmd * speedBlend) >> 15);
+        input2[inIdx].cmd = 0; // Тормоз имеет безусловный приоритет над газом.
         cruiseControl((uint8_t)rtP_Left.b_cruiseCtrlEna);
       }
       #endif
