@@ -553,11 +553,12 @@
       #define MULTI_MODE_M2_I_MOT_MAX   I_MOT_MAX
       #define MULTI_MODE_M2_N_MOT_MAX   N_MOT_MAX
 
-      // Scooter M3 = stock HOVERCAR M3, Field Weakening enabled at runtime.
+      // Scooter M3: FW only; 10x2.50 tyre, nominal OD 254 mm.
+      // 50 km/h corresponds to approximately 1044 motor rpm (direct drive).
       #define MULTI_MODE_DRIVE_M3_MAX   1000
       #define MULTI_MODE_DRIVE_M3_RATE  450
       #define MULTI_MODE_M3_I_MOT_MAX   I_MOT_MAX
-      #define MULTI_MODE_M3_N_MOT_MAX   2047       // Почти полный диапазон fixdt(1,16,4), FW только в M3
+      #define MULTI_MODE_M3_N_MOT_MAX   1044       // Hard motor-speed ceiling ~= 50 km/h
   #endif
 
 #endif
