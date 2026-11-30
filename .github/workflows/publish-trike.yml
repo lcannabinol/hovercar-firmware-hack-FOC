@@ -41,8 +41,8 @@ jobs:
         run: |
           set -e
           TARGET_BRANCH="$GITHUB_HEAD_REF"
-          SHORT_SHA=$(git rev-parse --short HEAD)
-          BINARY_PATH="release/hoverboard-trike-adaptation-$SHORT_SHA.bin"
+          CODE_SHA=$(git log -1 --format=%h -- Inc/config.h Src/main.c Src/setup.c Src/util.c)
+          BINARY_PATH="release/hoverboard-trike-adaptation-$CODE_SHA.bin"
           git fetch origin "+refs/heads/$TARGET_BRANCH:refs/remotes/origin/$TARGET_BRANCH"
           if git cat-file -e "origin/$TARGET_BRANCH:$BINARY_PATH" 2>/dev/null; then
             echo "Firmware binary already exists in branch."
@@ -50,6 +50,7 @@ jobs:
           fi
           mkdir -p release
           cp .pio/build/VARIANT_HOVERCAR/firmware.bin "$BINARY_PATH"
+          chmod 644 "$BINARY_PATH"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "$BINARY_PATH"
