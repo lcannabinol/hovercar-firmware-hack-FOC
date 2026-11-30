@@ -39,11 +39,26 @@ jobs:
       - name: Commit firmware binary to trike branch
         if: github.event_name == 'pull_request' && github.head_ref == 'trike-adaptation' && github.event.pull_request.head.repo.full_name == github.repository
         run: |
-          mkdir -p release
+          set -e
+          TARGET_BRANCH="$GITHUB_HEAD_REF"
           SHORT_SHA=$(git rev-parse --short HEAD)
-          cp .pio/build/VARIANT_HOVERCAR/firmware.bin "release/hoverboard-trike-adaptation-$SHORT_SHA.bin"
+          BINARY_PATH="release/hoverboard-trike-adaptation-$SHORT_SHA.bin"
+          git fetch origin "+refs/heads/$TARGET_BRANCH:refs/remotes/origin/$TARGET_BRANCH"
+          if git cat-file -e "origin/$TARGET_BRANCH:$BINARY_PATH" 2>/dev/null; then
+            echo "Firmware binary already exists in branch."
+            exit 0
+          fi
+          mkdir -p release
+          cp .pio/build/VARIANT_HOVERCAR/firmware.bin "$BINARY_PATH"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "release/hoverboard-trike-adaptation-$SHORT_SHA.bin"
+          git add "$BINARY_PATH"
           git commit -m "build: add compiled trike firmware [skip ci]"
-          git push origin "HEAD:$GITHUB_HEAD_REF"
+          if ! git push origin "HEAD:$TARGET_BRANCH"; then
+            git fetch origin "+refs/heads/$TARGET_BRANCH:refs/remotes/origin/$TARGET_BRANCH"
+            if git cat-file -e "origin/$TARGET_BRANCH:$BINARY_PATH" 2>/dev/null; then
+              echo "Another build already published the same binary."
+              exit 0
+            fi
+            exit 1
+          fi
