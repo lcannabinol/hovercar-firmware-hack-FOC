@@ -2128,35 +2128,18 @@ void BLDC_controller_step(RT_MODEL *const rtM)
         rtP->r_fieldWeakLo) << 15) / (int16_T)(rtP->r_fieldWeakHi -
         rtP->r_fieldWeakLo));
 
-      /* Switch: '<S43>/Switch2' incorporates:
-       *  Constant: '<S42>/n_fieldWeakAuthHi'
-       *  Constant: '<S42>/n_fieldWeakAuthLo'
-       *  RelationalOperator: '<S43>/LowerRelop1'
-       *  RelationalOperator: '<S43>/UpperRelop'
-       *  Switch: '<S43>/Switch'
+      /* Linear FW authority for the 10x2.50 wheel.
+       * Motor speed is Q4 rpm: 0% at 418 rpm, 100% at 835 rpm.
+       * Starting from zero at the lower threshold avoids a step in id.
        */
-      if (Abs5 > rtP->n_fieldWeakAuthHi) {
-        rtb_Saturation = rtP->n_fieldWeakAuthHi;
-      } else if (Abs5 < rtP->n_fieldWeakAuthLo) {
-        /* Switch: '<S43>/Switch' incorporates:
-         *  Constant: '<S42>/n_fieldWeakAuthLo'
-         */
-        rtb_Saturation = rtP->n_fieldWeakAuthLo;
+      if (Abs5 <= (418 << 4)) {
+        rtb_Divide1_f = 0;
+      } else if (Abs5 >= (835 << 4)) {
+        rtb_Divide1_f = 32767;
       } else {
-        rtb_Saturation = Abs5;
+        rtb_Divide1_f = (uint16_T)(((int32_T)(Abs5 - (418 << 4)) * 32767) /
+          ((int32_T)(835 - 418) << 4));
       }
-
-      /* End of Switch: '<S43>/Switch2' */
-
-      /* Product: '<S42>/Divide1' incorporates:
-       *  Constant: '<S42>/n_fieldWeakAuthHi'
-       *  Constant: '<S42>/n_fieldWeakAuthLo'
-       *  Sum: '<S42>/Sum2'
-       *  Sum: '<S42>/Sum4'
-       */
-      rtb_Divide1_f = (uint16_T)(((int16_T)(rtb_Saturation -
-        rtP->n_fieldWeakAuthLo) << 15) / (int16_T)(rtP->n_fieldWeakAuthHi -
-        rtP->n_fieldWeakAuthLo));
 
       /* Switch: '<S42>/Switch1' incorporates:
        *  MinMax: '<S42>/MinMax1'

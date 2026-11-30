@@ -118,7 +118,7 @@ static   uint16_t saveValue       = 0;
 static   uint8_t  saveValue_valid = 0;
 #elif !defined(VARIANT_HOVERBOARD) && !defined(VARIANT_TRANSPOTTER)
 uint16_t VirtAddVarTab[NB_OF_VAR] = {1000, 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009,
-                                     1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1018};
+                                     1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1018, 1019};
 #else
 uint16_t VirtAddVarTab[NB_OF_VAR] = {1000};       // Dummy virtual address to avoid warnings
 #endif
@@ -192,7 +192,7 @@ static uint8_t button2;                 // Green
 #endif
 
 #ifdef VARIANT_HOVERCAR
-static uint8_t brakePressed;
+volatile uint8_t brakePressed; // Debounced digital brake state
 #endif
 
 #if defined(CRUISE_CONTROL_SUPPORT) || (defined(STANDSTILL_HOLD_ENABLE) && (CTRL_TYP_SEL == FOC_CTRL) && (CTRL_MOD_REQ != SPD_MODE))
@@ -830,13 +830,8 @@ void calcInputCmd(InputStruct *in, int16_t out_min, int16_t out_max) {
 void readInputRaw(void) {
     #ifdef CONTROL_ADC
     if (inIdx == CONTROL_ADC) {
-      #ifdef ADC_ALTERNATE_CONNECT
-        input1[inIdx].raw = adc_buffer.l_rx2;
-        input2[inIdx].raw = adc_buffer.l_tx2;
-      #else
-        input1[inIdx].raw = adc_buffer.l_tx2;
-        input2[inIdx].raw = adc_buffer.l_rx2;
-      #endif
+      input1[inIdx].raw = 0;                  // Brake is read digitally from PA2.
+      input2[inIdx].raw = adc_buffer.l_rx2;    // Hall throttle is on PA3 (ADC2 rank 5).
     }
     #endif
 
@@ -1002,7 +997,6 @@ void handleTimeout(void) {
         timeoutFlgSerial = timeoutFlgSerial_R;          // Report Timeout only on the Primary Input
       #endif
     #endif
-
     #if defined(SIDEBOARD_SERIAL_USART2) && defined(SIDEBOARD_SERIAL_USART3)
       timeoutFlgSerial = timeoutFlgSerial_L || timeoutFlgSerial_R;
     #endif
@@ -1066,10 +1060,28 @@ void readCommand(void) {
 
     #ifdef VARIANT_HOVERCAR
     if (inIdx == CONTROL_ADC) {
-      brakePressed = (uint8_t)(input1[inIdx].cmd > 50);
-    }
-    else {
-      brakePressed = (uint8_t)(input2[inIdx].cmd < -50);
+      // Debounce the active-low brake switch on PA2.
+      static uint8_t brakeCandidate = 0;
+      static uint8_t brakeStable = 0;
+      static uint32_t brakeCandidateSince = 0;
+      uint8_t brakeRaw;
+      uint32_t now = HAL_GetTick();
+
+      #if TRIKE_BRAKE_ACTIVE_LOW
+        brakeRaw = (HAL_GPIO_ReadPin(TRIKE_BRAKE_PORT, TRIKE_BRAKE_PIN) == GPIO_PIN_RESET);
+      #else
+        brakeRaw = (HAL_GPIO_ReadPin(TRIKE_BRAKE_PORT, TRIKE_BRAKE_PIN) == GPIO_PIN_SET);
+      #endif
+
+      if (brakeRaw != brakeCandidate) {
+        brakeCandidate = brakeRaw;
+        brakeCandidateSince = now;
+      }
+      if ((uint32_t)(now - brakeCandidateSince) >= TRIKE_BRAKE_DEBOUNCE_MS) {
+        brakeStable = brakeCandidate;
+      }
+      brakePressed = brakeStable;
+      input1[inIdx].cmd = brakePressed ? 1000 : 0;
     }
     #endif
 
@@ -1784,5 +1796,4 @@ void multipleTapDet(int16_t u, uint32_t timeNow, MultipleTap *x) {
   x->b_hysteresis 	= b_hyst;
   x->t_timePrev 	  = t_time;
 }
-
 
