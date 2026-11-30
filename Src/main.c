@@ -238,10 +238,21 @@ int main(void) {
     HAL_FLASH_Lock();
     if (rememberedMode != 1 && rememberedMode != 2) rememberedMode = 2;
 
-    // brake + throttle = M3; brake only = M2; throttle only = M1;
-    // neither held = restore the last mode (M3 restores as M2).
-    uint8_t brakeAtStartup = (HAL_GPIO_ReadPin(TRIKE_BRAKE_PORT, TRIKE_BRAKE_PIN) == GPIO_PIN_RESET);
-    uint8_t throttleAtStartup = (adc_buffer.l_rx2 > input2[0].min + 50);
+    // Sample startup controls repeatedly: ADC DMA may not have a valid sample
+    // immediately after HAL_ADC_Start(). Majority vote rejects transient noise.
+    uint8_t brakeSamples = 0;
+    uint8_t throttleSamples = 0;
+    for (uint8_t sample = 0; sample < 5; sample++) {
+      if (HAL_GPIO_ReadPin(TRIKE_BRAKE_PORT, TRIKE_BRAKE_PIN) == GPIO_PIN_RESET) {
+        brakeSamples++;
+      }
+      if (adc_buffer.l_rx2 > (uint16_t)(input2[0].min + 100)) {
+        throttleSamples++;
+      }
+      HAL_Delay(10);
+    }
+    uint8_t brakeAtStartup = (brakeSamples >= 3);
+    uint8_t throttleAtStartup = (throttleSamples >= 3);
     uint8_t modeWasSelected = brakeAtStartup || throttleAtStartup;
     uint16_t modeToRemember = rememberedMode;
 
@@ -270,9 +281,9 @@ int main(void) {
       rtP_Left.n_max = rtP_Right.n_max = MULTI_MODE_M3_N_MOT_MAX << 4;
       rtP_Left.i_max = rtP_Right.i_max = (MULTI_MODE_M3_I_MOT_MAX * A2BIT_CONV) << 4;
       rtP_Left.b_fieldWeakEna = rtP_Right.b_fieldWeakEna = 1;
-      // FW authority: starts at 700 rpm, reaches full authority at 900 rpm.
-      rtP_Left.n_fieldWeakAuthLo = rtP_Right.n_fieldWeakAuthLo = 700 << 4;
-      rtP_Left.n_fieldWeakAuthHi = rtP_Right.n_fieldWeakAuthHi = 900 << 4;
+      // Speed ceiling and FW curve are calibrated for a nominal 254 mm tyre.
+      rtP_Left.n_fieldWeakAuthLo = rtP_Right.n_fieldWeakAuthLo = 418 << 4;
+      rtP_Left.n_fieldWeakAuthHi = rtP_Right.n_fieldWeakAuthHi = 835 << 4;
     } else if (drive_mode == 1) {
       max_speed = MULTI_MODE_DRIVE_M2_MAX;
       rate = MULTI_MODE_DRIVE_M2_RATE;
