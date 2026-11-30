@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [ '*' ]
 
+permissions:
+  contents: write
+
 jobs:
   build:
 
@@ -21,7 +24,7 @@ jobs:
     # Build with make
     - name: make
       env: 
-        VARIANT: VARIANT_ADC
+        VARIANT: VARIANT_HOVERCAR
       run: make
 
     # Build with Platformio
@@ -30,7 +33,7 @@ jobs:
         python -m pip install --upgrade pip
         pip install --upgrade platformio
     - name: PlatformIO Run
-      run: pio run
+      run: pio run -e VARIANT_HOVERCAR
 
     - name: 'Upload Build Artifact'
       uses: actions/upload-artifact@v4
@@ -39,3 +42,14 @@ jobs:
         name: ${{github.event.repository.name}}_build_${{github.run_number}}
         retention-days: 5
 
+    - name: Commit compiled firmware to repository
+      if: github.event_name == 'push' && github.ref == 'refs/heads/trike-adaptation'
+      run: |
+        mkdir -p release
+        SHORT_SHA=$(echo "$GITHUB_SHA" | cut -c1-7)
+        cp .pio/build/VARIANT_HOVERCAR/firmware.bin "release/hoverboard-trike-adaptation-$SHORT_SHA.bin"
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git add "release/hoverboard-trike-adaptation-$SHORT_SHA.bin"
+        git commit -m "build: add compiled trike firmware [skip ci]"
+        git push
